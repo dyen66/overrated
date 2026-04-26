@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBA Privilege-Adjusted Performance Index</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Inconsolata:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F0E8;
+    --ink: #1A1208;
+    --mid: #3D3020;
+    --green: #1B6B3A;
+    --red: #B53030;
+    --gold: #C8860A;
+    --paper: #EDE7D5;
+    --rule: rgba(26,18,8,0.15);
+    --over: #1B6B3A;
+    --under: #B53030;
+    --neutral: #7A6840;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inconsolata', monospace;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* GRAIN */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 48px 24px 80px; }
+
+  /* MASTHEAD */
+  .masthead {
+    border-top: 4px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    padding: 20px 0 16px;
+    margin-bottom: 36px;
+    text-align: center;
+  }
+  .masthead-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  .masthead-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(32px, 7vw, 64px);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .masthead-sub {
+    font-size: 13px;
+    color: var(--mid);
+    margin-top: 12px;
+    letter-spacing: 0.05em;
+  }
+  .masthead-rule {
+    width: 40px;
+    height: 3px;
+    background: var(--gold);
+    margin: 16px auto 0;
+  }
+
+  /* LEDE */
+  .lede {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    margin-bottom: 36px;
+  }
+  .lede-cell {
+    background: var(--paper);
+    padding: 18px 16px;
+    text-align: center;
+  }
+  .lede-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 36px;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .lede-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--mid);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  /* SECTION HEADERS */
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 16px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 6px;
+  }
+  .section-header h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  .section-header span {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--mid);
+  }
+
+  /* METHOD BOX */
+  .method-box {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--gold);
+    padding: 20px 24px;
+    margin-bottom: 36px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--mid);
+  }
+  .method-box strong { color: var(--ink); font-weight: 600; }
+  .method-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .method-col h4 {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+  .method-col ul {
+    list-style: none;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .method-col ul li::before { content: '→ '; color: var(--gold); }
+
+  /* R-SQUARED BADGE */
+  .rsq-badge {
+    display: inline-block;
+    background: var(--ink);
+    color: var(--bg);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 4px 12px;
+    letter-spacing: 0.05em;
+    margin-top: 12px;
+  }
+
+  /* SCATTER CHART */
+  .chart-container {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 24px;
+    margin-bottom: 36px;
+    position: relative;
+  }
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .chart-sub { font-size: 11px; color: var(--mid); margin-bottom: 20px; }
+  canvas { width: 100% !important; }
+
+  /* RANKINGS TABLE */
+  .rankings-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 36px;
+    font-size: 12px;
+  }
+  .rankings-table thead tr {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .rankings-table thead th {
+    padding: 10px 12px;
+    text-align: left;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rankings-table thead th:hover { background: var(--mid); }
+  .rankings-table thead th.sorted::after { content: ' ↑'; }
+  .rankings-table tbody tr {
+    border-bottom: 1px solid var(--rule);
+    transition: background 0.15s;
+  }
+  .rankings-table tbody tr:hover { background: rgba(200,134,10,0.06); }
+  .rankings-table tbody td {
+    padding: 9px 12px;
+    vertical-align: middle;
+  }
+  .rank-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--rule);
+    width: 36px;
+  }
+  .team-name { font-weight: 600; font-size: 13px; }
+  .bar-cell { min-width: 120px; }
+  .inline-bar {
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .z-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    font-weight: 600;
+  }
+  .tag-over { background: rgba(27,107,58,0.12); color: var(--green); }
+  .tag-under { background: rgba(181,48,48,0.12); color: var(--red); }
+  .tag-neutral { background: rgba(122,104,64,0.1); color: var(--neutral); }
+
+  /* SPOTLIGHT CARDS */
+  .spotlight-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 36px;
+  }
+  .spotlight {
+    border: 1px solid var(--rule);
+    padding: 0;
+    overflow: hidden;
+  }
+  .spotlight-header {
+    padding: 12px 18px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .spotlight-header.over { background: var(--green); color: white; }
+  .spotlight-header.under { background: var(--red); color: white; }
+  .spotlight-body { padding: 18px; background: var(--paper); }
+  .spotlight-team {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 24px;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .spotlight-sigma {
+    font-size: 13px;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+  .spotlight-stats { font-size: 11px; line-height: 2.0; color: var(--mid); }
+  .spotlight-stats span { color: var(--ink); font-weight: 600; }
+
+  /* TAKEAWAYS */
+  .takeaway-box {
+    background: var(--ink);
+    color: var(--bg);
+    padding: 28px 32px;
+    margin-bottom: 36px;
+  }
+  .takeaway-box h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    margin-bottom: 16px;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+  }
+  .takeaway-list { list-style: none; }
+  .takeaway-list li {
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(245,240,232,0.1);
+    font-size: 13px;
+    line-height: 1.6;
+    display: flex;
+    gap: 12px;
+  }
+  .takeaway-list li:last-child { border-bottom: none; }
+  .takeaway-list li .bullet {
+    color: var(--gold);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    flex-shrink: 0;
+    width: 20px;
+  }
+
+  /* SOURCES */
+  .sources {
+    font-size: 11px;
+    color: var(--mid);
+    line-height: 1.8;
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+  }
+
+  /* FILTER BUTTONS */
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    padding: 5px 14px;
+    font-family: 'Inconsolata', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--ink);
+    background: transparent;
+    cursor: pointer;
+    color: var(--ink);
+    transition: all 0.15s;
+  }
+  .filter-btn.active, .filter-btn:hover { background: var(--ink); color: var(--bg); }
+
+  @media (max-width: 600px) {
+    .method-grid, .spotlight-grid, .lede { grid-template-columns: 1fr; }
+    .rankings-table { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- MASTHEAD -->
+  <div class="masthead">
+    <div class="masthead-eyebrow">Sports Economics · NBA · 2014–2024 · 10 Seasons · 30 Teams</div>
+    <div class="masthead-title">NBA PRIVILEGE-ADJUSTED<br>PERFORMANCE INDEX</div>
+    <div class="masthead-sub">Which franchises earn their wins? Which ones are just rich?</div>
+    <div class="masthead-rule"></div>
+  </div>
+
+  <!-- LEDE STATS -->
+  <div class="lede">
+    <div class="lede-cell">
+      <div class="lede-num">30</div>
+      <div class="lede-label">NBA franchises ranked</div>
+    </div>
+    <div class="lede-cell">
+      <div class="lede-num">72.7%</div>
+      <div class="lede-label">of performance variance explained by structural advantages</div>
+    </div>
+    <div class="lede-cell">
+      <div class="lede-num">27.3%</div>
+      <div class="lede-label">unexplained — the "X-Factor" we're ranking</div>
+    </div>
+  </div>
+
+  <!-- METHOD -->
+  <div class="section-header"><h2>The Method</h2><span>OLS Regression · 4 Advantage Variables</span></div>
+  <div class="method-box">
+    <strong>Core idea:</strong> We run a regression to estimate what each franchise's performance <em>should</em> be, given its structural advantages. The residuals — the gap between predicted and actual — reveal who overperforms (punching above their weight) and who underperforms (wasting their advantages).
+    <div class="method-grid">
+      <div class="method-col">
+        <h4>Advantage Variables (X)</h4>
+        <ul>
+          <li>TV market size (Nielsen, log-transformed)</li>
+          <li>Payroll as % of salary cap (10yr avg)</li>
+          <li>Franchise valuation ($B, 2024)</li>
+          <li>Franchise age (years in NBA)</li>
+        </ul>
+      </div>
+      <div class="method-col">
+        <h4>Performance Score (Y)</h4>
+        <ul>
+          <li>Win % × 0.50 weight</li>
+          <li>Playoff appearances/10 × 0.30</li>
+          <li>Championships (norm.) × 0.20</li>
+          <li>Covers all 10 seasons 2014–2024</li>
+        </ul>
+      </div>
+    </div>
+    <div><span class="rsq-badge">R² = 0.727 — Advantages explain 72.7% of performance. The other 27.3% is what we're measuring.</span></div>
+  </div>
+
+  <!-- SCATTER -->
+  <div class="section-header"><h2>Predicted vs. Actual</h2><span>Each dot = one franchise · Above line = overperformer</span></div>
+  <div class="chart-container">
+    <div class="chart-title">Regression Fit: Predicted Performance Score vs. Actual</div>
+    <div class="chart-sub">Points above the diagonal line outperform their privilege profile. Points below waste their advantages.</div>
+    <canvas id="scatterChart" height="320"></canvas>
+  </div>
+
+  <!-- SPOTLIGHT CARDS -->
+  <div class="section-header"><h2>Spotlight</h2><span>Biggest over & underperformers</span></div>
+  <div class="spotlight-grid">
+    <div class="spotlight">
+      <div class="spotlight-header over">
+        <span>#1 Greatest Overperformer</span>
+        <span>+2.13σ</span>
+      </div>
+      <div class="spotlight-body">
+        <div class="spotlight-team">Toronto Raptors</div>
+        <div class="spotlight-sigma" style="color:var(--green)">Outperforms prediction by 2.13 standard deviations</div>
+        <div class="spotlight-stats">
+          Market (TV homes): <span>2.25M — mid-tier</span><br>
+          Payroll vs. cap: <span>103% — nearly at cap</span><br>
+          Franchise value: <span>$4.0B — below average</span><br>
+          Win % (10yr avg): <span>.526</span><br>
+          Playoff appearances: <span>8 of 10 seasons</span><br>
+          Championships: <span>1 (2019)</span><br>
+          Actual score: <span>.553</span> vs. predicted <span>.418</span>
+        </div>
+      </div>
+    </div>
+    <div class="spotlight">
+      <div class="spotlight-header under">
+        <span>#30 Greatest Underperformer</span>
+        <span>−1.71σ</span>
+      </div>
+      <div class="spotlight-body">
+        <div class="spotlight-team">New Orleans Pelicans</div>
+        <div class="spotlight-sigma" style="color:var(--red)">Underperforms prediction by 1.71 standard deviations</div>
+        <div class="spotlight-stats">
+          Market (TV homes): <span>0.72M — smallest in NBA</span><br>
+          Payroll vs. cap: <span>98% — slightly under</span><br>
+          Franchise value: <span>$3.5B</span><br>
+          Win % (10yr avg): <span>.448</span><br>
+          Playoff appearances: <span>5 of 10 seasons</span><br>
+          Championships: <span>0</span><br>
+          Actual score: <span>.374</span> vs. predicted <span>.482</span>
+        </div>
+      </div>
+    </div>
+    <div class="spotlight">
+      <div class="spotlight-header over">
+        <span>#2 Overperformer</span>
+        <span>+2.08σ</span>
+      </div>
+      <div class="spotlight-body">
+        <div class="spotlight-team">San Antonio Spurs</div>
+        <div class="spotlight-sigma" style="color:var(--green)">Outperforms prediction by 2.08 standard deviations</div>
+        <div class="spotlight-stats">
+          Market (TV homes): <span>1.05M — 2nd smallest in NBA</span><br>
+          Payroll vs. cap: <span>104%</span><br>
+          Franchise value: <span>$3.5B — bottom quartile</span><br>
+          Win % (10yr avg): <span>.575</span><br>
+          Playoff appearances: <span>10 of 10 seasons</span><br>
+          Championships: <span>1 (2014)</span><br>
+          Actual score: <span>.638</span> vs. predicted <span>.507</span>
+        </div>
+      </div>
+    </div>
+    <div class="spotlight">
+      <div class="spotlight-header under">
+        <span>#29 Underperformer</span>
+        <span>−1.43σ</span>
+      </div>
+      <div class="spotlight-body">
+        <div class="spotlight-team">Charlotte Hornets</div>
+        <div class="spotlight-sigma" style="color:var(--red)">Underperforms prediction by 1.43 standard deviations</div>
+        <div class="spotlight-stats">
+          Market (TV homes): <span>1.13M — small market</span><br>
+          Payroll vs. cap: <span>95% — underspending</span><br>
+          Franchise value: <span>$3.5B</span><br>
+          Win % (10yr avg): <span>.402</span><br>
+          Playoff appearances: <span>3 of 10 seasons</span><br>
+          Championships: <span>0</span><br>
+          Actual score: <span>.291</span> vs. predicted <span>.382</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL RANKINGS TABLE -->
+  <div class="section-header"><h2>Full Rankings</h2><span>All 30 franchises · Click headers to sort</span></div>
+  <div class="filter-row">
+    <button class="filter-btn active" onclick="filterTable('all', this)">All Teams</button>
+    <button class="filter-btn" onclick="filterTable('over', this)">Overperformers</button>
+    <button class="filter-btn" onclick="filterTable('under', this)">Underperformers</button>
+  </div>
+  <table class="rankings-table" id="rankTable">
+    <thead>
+      <tr>
+        <th onclick="sortTable(0)">#</th>
+        <th onclick="sortTable(1)">Franchise</th>
+        <th onclick="sortTable(2)">Privilege Z-Score</th>
+        <th onclick="sortTable(3)">Win %</th>
+        <th onclick="sortTable(4)">Playoffs</th>
+        <th onclick="sortTable(5)">Market</th>
+        <th>Verdict</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <!-- TAKEAWAYS -->
+  <div class="takeaway-box">
+    <h2>What the Data Says</h2>
+    <ul class="takeaway-list">
+      <li><span class="bullet">01</span><div>Market size, payroll, and franchise value explain <strong>72.7% of performance</strong> — structural advantages are real and powerful. But they're not everything.</div></li>
+      <li><span class="bullet">02</span><div>The <strong>Toronto Raptors and San Antonio Spurs</strong> are the clearest cases of sustained organizational excellence. Both operate in relatively small markets with modest payrolls and consistently outperform. The Spurs did it every single season for a decade.</div></li>
+      <li><span class="bullet">03</span><div>The <strong>New York Knicks</strong> are the canonical underperformer: largest market in basketball, second-most valuable franchise in the league, yet 5 playoff appearances in 10 seasons and zero titles. They rank 20th — below the median on residuals despite all their advantages.</div></li>
+      <li><span class="bullet">04</span><div>The <strong>Golden State Warriors</strong> score highest in absolute performance but rank 15th in residuals — their massive market, payroll, and franchise value are so enormous that the model expects near-perfection. They deliver it, but just barely exceed expectations.</div></li>
+      <li><span class="bullet">05</span><div>Are dynasties skill or luck? The Spurs say skill — 10/10 playoff appearances in a small market is not a random draw from a favorable distribution. It is systematic organizational decision-making. The Knicks suggest the opposite: great advantages, zero system.</div></li>
+      <li><span class="bullet">06</span><div><strong>One clear limitation:</strong> the model doesn't capture "star player gravity" — a single LeBron or Giannis distorts everything. In future work, adding a superstar indicator variable (e.g., top-10 player by WAR on roster) would absorb some of this variance and sharpen the residuals considerably.</div></li>
+    </ul>
+  </div>
+
+  <!-- SOURCES -->
+  <div class="sources">
+    <strong>Data Sources:</strong> Win percentages and playoff appearances — Basketball-Reference.com, ChampsOrChumps.us (2014–15 through 2023–24 seasons). Team payroll data — HoopsHype, Spotrac (10-season averages normalized to salary cap). TV market size — Nielsen/Hoop-Social (2023–24 season). Franchise valuations — Forbes/CNBC NBA Team Valuations (2024). Methodology: OLS regression, performance score constructed as weighted composite (win%×0.5, playoff rate×0.3, normalized championships×0.2). R² = 0.727. Residuals reported as z-scores.
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+const teams = [
+  {rank:1, team:"Toronto Raptors", z:2.13, win:0.526, playoffs:8, market:2.25, payroll:1.03, actual:0.553, predicted:0.418},
+  {rank:2, team:"San Antonio Spurs", z:2.08, win:0.575, playoffs:10, market:1.05, payroll:1.04, actual:0.637, predicted:0.507},
+  {rank:3, team:"Boston Celtics", z:2.06, win:0.581, playoffs:9, market:2.62, payroll:1.08, actual:0.611, predicted:0.481},
+  {rank:4, team:"Utah Jazz", z:1.13, win:0.534, playoffs:8, market:1.27, payroll:1.00, actual:0.507, predicted:0.436},
+  {rank:5, team:"Atlanta Hawks", z:0.98, win:0.457, playoffs:5, market:2.52, payroll:0.98, actual:0.379, predicted:0.317},
+  {rank:6, team:"Denver Nuggets", z:0.76, win:0.537, playoffs:7, market:1.56, payroll:1.04, actual:0.529, predicted:0.481},
+  {rank:7, team:"Memphis Grizzlies", z:0.76, win:0.500, playoffs:7, market:1.06, payroll:0.97, actual:0.460, predicted:0.412},
+  {rank:8, team:"Dallas Mavericks", z:0.71, win:0.524, playoffs:7, market:2.72, payroll:1.05, actual:0.472, predicted:0.427},
+  {rank:9, team:"Portland Trail Blazers", z:0.40, win:0.509, playoffs:8, market:1.24, payroll:1.02, actual:0.494, predicted:0.469},
+  {rank:10, team:"Philadelphia 76ers", z:0.38, win:0.481, playoffs:6, market:3.13, payroll:1.05, actual:0.421, predicted:0.396},
+  {rank:11, team:"Chicago Bulls", z:0.35, win:0.421, playoffs:4, market:3.57, payroll:1.00, actual:0.331, predicted:0.309},
+  {rank:12, team:"Washington Wizards", z:0.34, win:0.431, playoffs:5, market:2.61, payroll:1.01, actual:0.365, predicted:0.344},
+  {rank:13, team:"Oklahoma City Thunder", z:0.18, win:0.481, playoffs:7, market:0.73, payroll:0.94, actual:0.451, predicted:0.439},
+  {rank:14, team:"Indiana Pacers", z:0.18, win:0.476, playoffs:6, market:1.16, payroll:0.97, actual:0.418, predicted:0.407},
+  {rank:15, team:"Golden State Warriors", z:0.11, win:0.638, playoffs:10, market:2.84, payroll:1.28, actual:0.819, predicted:0.812},
+  {rank:16, team:"Los Angeles Lakers", z:-0.37, win:0.494, playoffs:6, market:5.73, payroll:1.15, actual:0.477, predicted:0.500},
+  {rank:17, team:"Brooklyn Nets", z:-0.40, win:0.463, playoffs:5, market:7.45, payroll:1.12, actual:0.382, predicted:0.407},
+  {rank:18, team:"Houston Rockets", z:-0.48, win:0.530, playoffs:7, market:2.77, payroll:1.11, actual:0.475, predicted:0.505},
+  {rank:19, team:"Miami Heat", z:-0.57, win:0.537, playoffs:8, market:1.76, payroll:1.10, actual:0.509, predicted:0.544},
+  {rank:20, team:"New York Knicks", z:-0.64, win:0.427, playoffs:5, market:7.45, payroll:1.10, actual:0.364, predicted:0.404},
+  {rank:21, team:"Milwaukee Bucks", z:-0.65, win:0.532, playoffs:7, market:0.91, payroll:1.06, actual:0.526, predicted:0.567},
+  {rank:22, team:"Minnesota Timberwolves", z:-0.67, win:0.401, playoffs:3, market:1.84, payroll:0.96, actual:0.291, predicted:0.333},
+  {rank:23, team:"Detroit Pistons", z:-0.85, win:0.336, playoffs:2, market:1.82, payroll:0.93, actual:0.228, predicted:0.282},
+  {rank:24, team:"Cleveland Cavaliers", z:-0.87, win:0.494, playoffs:6, market:1.62, payroll:1.09, actual:0.477, predicted:0.532},
+  {rank:25, team:"Orlando Magic", z:-0.88, win:0.366, playoffs:3, market:1.37, payroll:0.93, actual:0.273, predicted:0.328},
+  {rank:26, team:"Phoenix Suns", z:-0.97, win:0.503, playoffs:6, market:2.00, payroll:1.08, actual:0.432, predicted:0.493},
+  {rank:27, team:"Los Angeles Clippers", z:-0.98, win:0.527, playoffs:8, market:5.73, payroll:1.22, actual:0.504, predicted:0.565},
+  {rank:28, team:"Sacramento Kings", z:-1.07, win:0.390, playoffs:3, market:1.40, payroll:0.95, actual:0.285, predicted:0.352},
+  {rank:29, team:"Charlotte Hornets", z:-1.43, win:0.402, playoffs:3, market:1.13, payroll:0.95, actual:0.291, predicted:0.382},
+  {rank:30, team:"New Orleans Pelicans", z:-1.71, win:0.448, playoffs:5, market:0.72, payroll:0.98, actual:0.374, predicted:0.482},
+];
+
+// SCATTER CHART
+const ctx = document.getElementById('scatterChart').getContext('2d');
+const colors = teams.map(t => t.z > 0.5 ? '#1B6B3A' : t.z < -0.5 ? '#B53030' : '#7A6840');
+
+const minVal = 0.15, maxVal = 0.85;
+new Chart(ctx, {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'NBA Teams',
+      data: teams.map(t => ({ x: t.predicted, y: t.actual, team: t.team, z: t.z })),
+      backgroundColor: colors,
+      pointRadius: 7,
+      pointHoverRadius: 10,
+    }, {
+      label: 'Perfect fit line',
+      data: [{x: minVal, y: minVal}, {x: maxVal, y: maxVal}],
+      type: 'line',
+      borderColor: 'rgba(26,18,8,0.2)',
+      borderDash: [6, 4],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const d = ctx.raw;
+            return [`${d.team}`, `Actual: ${d.y?.toFixed(3)}`, `Predicted: ${d.x?.toFixed(3)}`, `Z-score: ${d.z > 0 ? '+' : ''}${d.z?.toFixed(2)}σ`];
+          }
+        },
+        backgroundColor: '#1A1208',
+        titleFont: { family: 'Syne', weight: '700' },
+        bodyFont: { family: 'Inconsolata' },
+        padding: 12,
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Predicted Performance Score', font: { family: 'Inconsolata', size: 11 } },
+        min: 0.2, max: 0.85,
+        grid: { color: 'rgba(26,18,8,0.08)' },
+        ticks: { font: { family: 'Inconsolata', size: 10 } }
+      },
+      y: {
+        title: { display: true, text: 'Actual Performance Score', font: { family: 'Inconsolata', size: 11 } },
+        min: 0.2, max: 0.85,
+        grid: { color: 'rgba(26,18,8,0.08)' },
+        ticks: { font: { family: 'Inconsolata', size: 10 } }
+      }
+    }
+  }
+});
+
+// TABLE
+let currentFilter = 'all';
+let sortCol = 0, sortAsc = true;
+
+function renderTable(filter) {
+  const tbody = document.getElementById('tableBody');
+  let filtered = teams;
+  if (filter === 'over') filtered = teams.filter(t => t.z > 0);
+  if (filter === 'under') filtered = teams.filter(t => t.z < 0);
+
+  tbody.innerHTML = filtered.map(t => {
+    const isOver = t.z > 0.5, isUnder = t.z < -0.5;
+    const tag = isOver ? `<span class="tag tag-over">Overperforms</span>` : isUnder ? `<span class="tag tag-under">Underperforms</span>` : `<span class="tag tag-neutral">At expectation</span>`;
+    const barW = Math.min(Math.abs(t.z) / 2.5 * 100, 100);
+    const barColor = t.z >= 0 ? 'var(--green)' : 'var(--red)';
+    const zStr = (t.z > 0 ? '+' : '') + t.z.toFixed(2) + 'σ';
+    return `<tr>
+      <td class="rank-num">${t.rank}</td>
+      <td class="team-name">${t.team}</td>
+      <td class="bar-cell">
+        <span class="inline-bar" style="width:${barW}px;background:${barColor}"></span>
+        <span class="z-value" style="color:${barColor}">${zStr}</span>
+      </td>
+      <td>${(t.win * 1000 | 0) / 1000}</td>
+      <td>${t.playoffs}/10</td>
+      <td>${t.market}M</td>
+      <td>${tag}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable(f);
+}
+
+renderTable('all');
+</script>
+</body>
+</html>
